@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+  <base href="https://cdn.jsdelivr.net/gh/bubbls/UGS-Assets@main/gdlite/">
+  <title>Geometry Dash - Private Server</title>
+  <link rel="icon" type="image/png" href="https://e3334afd.cf-nate.pages.dev/0/g/geodash/game/splash.png">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    #password-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle, #001a33, #000);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      color: #ff3333;
+      font-family: 'Courier New', Courier, monospace;
+      text-align: center;
+    }
+    .pass-card {
+      background: rgba(0, 0, 0, 0.9);
+      padding: 30px;
+      border: 2px solid #ff3333;
+      box-shadow: 0 0 50px rgba(255, 0, 0, 0.5);
+      width: 320px;
+    }
+    .id-input {
+      width: 90%;
+      padding: 10px;
+      margin: 5px 0;
+      background: #111;
+      border: 1px solid #444;
+      color: #fff;
+      font-size: 14px;
+    }
+    #pass-field {
+      padding: 12px;
+      font-size: 20px;
+      border: 1px solid #ff3333;
+      background: #111;
+      color: #0f0;
+      margin-top: 15px;
+      text-align: center;
+      width: 90%;
+    }
+    #timer-display {
+      font-size: 40px;
+      font-weight: bold;
+      margin-bottom: 5px;
+    }
+    #locked-content { display: none; }
+    body {
+      margin: 0;
+      background-color: #000;
+      overflow: hidden;
+    }
+    #gameContainer {
+      width: 100vw;
+      height: 100vh;
+    }
+    #loader {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background-image: linear-gradient(rgb(0, 0, 0), rgb(0, 102, 255));
+    }
+  </style>
+</head>
+<body>
+  <div id="password-overlay">
+    <div class="pass-card" id="ui-box">
+      <div id="timer-display">25</div>
+      <h2 style="margin: 0 0 15px 0;">SYSTEM ACCESS</h2>
+      <input type="text" id="user-name" class="id-input" placeholder="Full Name">
+      <input type="email" id="user-email" class="id-input" placeholder="Email Address">
+      <input type="password" id="pass-field" class="id-input" placeholder="ACCESS CODE" onkeydown="if(event.key==='Enter') checkPass()">
+      <p id="attempt-msg" style="color: #888; font-size: 12px; margin-top: 15px;">Identity is logged. 3 attempts allowed.</p>
+    </div>
+  </div>
+
+  <div id="locked-content">
+    <div id="gameContainer"></div>
+    <div id="loader">
+      <img style="position: absolute; max-width: 100vw; max-height: 70vh; top: 300px;" src="image/loading.png?v=1">
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/gh/bubbls/UGS-Assets@ac5cdfc0042aca584e72619375b4aca948a9243c/merge.js"></script>
+  <script src="Build/UnityLoader.js"></script>
+  <script>
+    const KILL_SWITCH_URL = "https://gist.githubusercontent.com/hugh20-30/e0cf18dbad85129b52a02d3f714fa621/raw/acddae6b6b8c19a9bda9712be0ab56c6a6f4ad28/status.txt";
+
+    async function checkKillSwitch() {
+      try {
+        const res = await fetch(KILL_SWITCH_URL + "?cb=" + Date.now());
+        const text = await res.text();
+        if (text.trim().toUpperCase() === "OFF") {
+          document.body.innerHTML = "<div style='color:white; background:black; height:100vh; width:100vw; display:flex; flex-direction:column; align-items:center; justify-content:center; font-family:sans-serif; position:fixed; top:0; left:0; z-index:999999;'><h1>403: SERVER SHUTDOWN</h1><p>The administrator has remotely disabled this session.</p></div>";
+          return true;
+        }
+      } catch (e) {
+        return false;
+      }
+    }
+
+    checkKillSwitch();
+    setInterval(checkKillSwitch, 30000);
+
+    if (localStorage.getItem("banned_user") === "true") {
+      window.location.replace("https://www.google.com");
+    }
+
+    let attempts = 0;
+    let timeLeft = 25;
+    let timerActive = true;
+
+    const countdown = setInterval(() => {
+      if (!timerActive) return;
+      timeLeft--;
+      document.getElementById('timer-display').innerText = timeLeft;
+      if (timeLeft <= 0) {
+        clearInterval(countdown);
+        triggerBan("TIME EXPIRED.");
+      }
+    }, 1000);
+
+    function triggerBan(reason) {
+      localStorage.setItem("banned_user", "true");
+      alert(reason);
+      window.location.replace("https://www.google.com");
+    }
+
+    async function checkPass() {
+      const name = document.getElementById('user-name').value;
+      const email = document.getElementById('user-email').value;
+      const input = document.getElementById('pass-field').value;
+
+      if (!name || !email) {
+        alert("Identity verification required.");
+        return;
+      }
+
+      if (btoa(input) === "ZGFzaDIwMjY=") { // dash2026
+        timerActive = false;
+        clearInterval(countdown);
+        document.getElementById('ui-box').innerHTML = "<h2 style='color:#0f0'>AUTHORIZING...</h2>";
+
+        try {
+          await fetch("https://formspree.io/f/xdawzooj", {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: name, email: email, action: "Logged into GD Lite" })
+          });
+        } catch (e) {}
+
+        document.getElementById('password-overlay').style.display = 'none';
+        document.getElementById('locked-content').style.display = 'block';
+        initGame();
+      } else {
+        attempts++;
+        document.getElementById('pass-field').value = "";
+
+        if (attempts >= 3) {
+          triggerBan("MAX ATTEMPTS EXCEEDED.");
+        } else {
+          document.getElementById('attempt-msg').innerHTML = `<span style="color:yellow">WRONG CODE. ${3 - attempts} LEFT.</span>`;
+        }
+      }
+    }
+
+    function initGame() {
+      UnityLoader.instantiate("gameContainer", "Build/GeometryDashLite.json", { onProgress: UnityProgress });
+    }
+
+    function UnityProgress(gameInstance, progress) {
+      if (!gameInstance.Module) return;
+      if (progress === 1) {
+        setTimeout(() => {
+          const loader = document.querySelector("#loader");
+          if (loader) loader.style.display = "none";
+        }, 2000);
+      }
+    }
+  </script>
+</body>
+</html>
